@@ -1,0 +1,59 @@
+PROJECT 019 — ACTUAL INSTALLED SYNTHETIC HTTP DEMONSTRATION
+Loopback only. Synthetic USD integer cents; no real money or providers.
+UTC timestamps are actual observations, not benchmarks.
+
+GET /health
+HTTP 200
+{"status": "ok"}
+
+POST /payments headers={"Idempotency-Key": "demo-payment-one"} {"amount_cents": 1500, "outcome": "approve"}
+HTTP 201
+{"amount_cents": 1500, "created_at": "2026-12-02T07:31:59.601006Z", "currency": "USD", "id": 1, "outcome": "approve", "refunded_cents": 0, "remaining_cents": 1500, "state": "approved"}
+
+POST /payments headers={"Idempotency-Key": "demo-payment-one"} {"amount_cents": 1500, "outcome": "approve", "currency": "USD"}
+HTTP 200
+{"amount_cents": 1500, "created_at": "2026-12-02T07:31:59.601006Z", "currency": "USD", "id": 1, "outcome": "approve", "refunded_cents": 0, "remaining_cents": 1500, "state": "approved"}
+
+POST /payments headers={"Idempotency-Key": "demo-payment-one"} {"amount_cents": 1501, "outcome": "approve"}
+HTTP 409
+{"error": {"code": "conflict", "message": "Idempotency key belongs to another request."}}
+
+POST /payments/1/refunds headers={"Idempotency-Key": "demo-refund-one"} {"amount_cents": 400}
+HTTP 201
+{"amount_cents": 400, "created_at": "2026-12-02T07:31:59.605770Z", "currency": "USD", "id": 1, "payment_id": 1}
+
+GET /payments/1
+HTTP 200
+{"amount_cents": 1500, "created_at": "2026-12-02T07:31:59.601006Z", "currency": "USD", "id": 1, "outcome": "approve", "refunded_cents": 400, "remaining_cents": 1100, "state": "partially_refunded"}
+
+POST /payments/1/refunds headers={"Idempotency-Key": "demo-refund-two"} {"amount_cents": 1100}
+HTTP 201
+{"amount_cents": 1100, "created_at": "2026-12-02T07:31:59.608382Z", "currency": "USD", "id": 2, "payment_id": 1}
+
+GET /payments/1
+HTTP 200
+{"amount_cents": 1500, "created_at": "2026-12-02T07:31:59.601006Z", "currency": "USD", "id": 1, "outcome": "approve", "refunded_cents": 1500, "remaining_cents": 0, "state": "refunded"}
+
+POST /payments headers={"Idempotency-Key": "demo-payment-one"} {"amount_cents": 1500, "outcome": "approve"}
+HTTP 200
+{"amount_cents": 1500, "created_at": "2026-12-02T07:31:59.601006Z", "currency": "USD", "id": 1, "outcome": "approve", "refunded_cents": 0, "remaining_cents": 1500, "state": "approved"}
+
+POST /payments/1/refunds headers={"Idempotency-Key": "demo-excess-refund"} {"amount_cents": 1}
+HTTP 409
+{"error": {"code": "conflict", "message": "Refund exceeds the remaining payment amount."}}
+
+POST /payments headers={"Idempotency-Key": "demo-declined"} {"amount_cents": 1000, "outcome": "decline"}
+HTTP 201
+{"amount_cents": 1000, "created_at": "2026-12-02T07:31:59.614174Z", "currency": "USD", "id": 2, "outcome": "decline", "refunded_cents": 0, "remaining_cents": 0, "state": "declined"}
+
+POST /payments/2/refunds headers={"Idempotency-Key": "demo-declined-refund"} {"amount_cents": 1}
+HTTP 409
+{"error": {"code": "conflict", "message": "Declined payments cannot be refunded."}}
+
+POST /payments headers={"Idempotency-Key": "demo-invalid-amount"} {"amount_cents": 1.5, "outcome": "approve"}
+HTTP 422
+{"error": {"code": "invalid_request", "message": "Request validation failed."}}
+
+GET /payments/99999
+HTTP 404
+{"error": {"code": "not_found", "message": "Payment not found."}}
